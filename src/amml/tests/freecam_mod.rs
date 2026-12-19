@@ -365,6 +365,21 @@ fn a_held_toggle_chord_after_a_toggle_off_does_not_turn_freecam_on_again() {
 }
 
 #[test]
+fn the_game_does_not_get_the_wheel_while_freecam_flies() {
+    let rig = FreecamRig::new();
+    rig.frame();
+    rig.toggle_on();
+    rig.frames(2);
+
+    let flying = rig.game.real_wheel(1.0);
+    rig.toggle_off();
+    let stopped = rig.game.real_wheel(1.0);
+
+    assert!(!flying, "the hotbar scrolled under freecam");
+    assert!(stopped, "the wheel did not reach the game after freecam stopped");
+}
+
+#[test]
 fn the_mouse_does_not_turn_the_camera_while_the_panel_is_open() {
     let rig = FreecamRig::new();
     rig.frame();
