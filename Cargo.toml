@@ -18,9 +18,9 @@ thiserror = "2.0.21"
 tempfile = "3.27.0"
 stats_alloc = "0.1.10"
 egui = "=0.37.0"
-# AMML and the mod manager at release tag 26.71.1
-amm-client = { git = "https://github.com/Alaydriem/amml-modmanager.git", tag = "26.71.1", default-features = false }
-amm-core = { git = "https://github.com/Alaydriem/amml-modmanager.git", tag = "26.71.1" }
+# AMML at release tag 26.71.3 and the mod manager at the master commit that uses the same AMML
+amm-client = { git = "https://github.com/Alaydriem/amml-modmanager.git", rev = "a1b5f774de3a4bff6bd82c4d8d39aba4d47db0c4", default-features = false }
+amm-core = { git = "https://github.com/Alaydriem/amml-modmanager.git", rev = "a1b5f774de3a4bff6bd82c4d8d39aba4d47db0c4" }
 amml-api = { git = "https://github.com/Alaydriem/amml.git", tag = "26.71.3" }
 amml-ui = { git = "https://github.com/Alaydriem/amml.git", tag = "26.71.3" }
 amml-i18n = { git = "https://github.com/Alaydriem/amml.git", tag = "26.71.3" }
