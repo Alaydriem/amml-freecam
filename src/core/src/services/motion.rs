@@ -53,6 +53,7 @@ impl CameraMotion {
     // takes raw mouse counts
     pub fn add_look(&mut self, dx: f32, dy: f32) {
         let limit = self.config.pitch_limit;
+        let dy = if self.config.invert_y { -dy } else { dy };
         self.yaw_goal += dx * self.config.sensitivity;
         self.pitch_goal = (self.pitch_goal + dy * self.config.sensitivity).clamp(-limit, limit);
     }

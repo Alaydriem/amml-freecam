@@ -273,6 +273,13 @@ section "motion" {
     apply   = "Live"
   }
 
+  field "motion.invert_y" {
+    label   = "Invert Y-Axis"
+    kind    = "bool"
+    default = false
+    apply   = "Live"
+  }
+
   field "motion.move_ease_rate" {
     label   = "Movement easing"
     help    = "Higher is snappier; 0 turns easing off"

@@ -30,6 +30,12 @@ fn sanitized_fixes_bad_ranges() {
 }
 
 #[test]
+fn invert_y_is_read_and_is_off_when_missing() {
+    assert!(Fixture::read("motion { invert_y = true }").motion.invert_y);
+    assert!(!Fixture::read("motion { sensitivity = 0.2 }").motion.invert_y);
+}
+
+#[test]
 fn tab_as_bar_key_falls_back_to_ctrl_e() {
     assert_eq!(Fixture::read(r#"keys { toggle_bar = "Tab" }"#).keys.toggle_bar, "F3+E");
 }

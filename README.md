@@ -84,6 +84,7 @@ Speeds are in blocks per second.
 | | `scroll_factor` | `1.25` | Speed change per wheel step |
 | | `fast_multiplier` | `3.0` | Speed multiplier for the fast key |
 | | `sensitivity` | `0.15` | Mouse look, degrees per count |
+| | `invert_y` | `false` | Mouse up looks down, mouse down looks up |
 | | `move_ease_rate` / `look_ease_rate` | `6.0` / `14.0` | Smoothing; higher is quicker |
 | | `pitch_limit` | `89.9` | Max up / down angle |
 | | `max_frame_dt` | `0.1` | Longest frame time used for motion, in seconds |
