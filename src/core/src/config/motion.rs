@@ -15,6 +15,8 @@ pub struct MotionConfig {
     pub fast_multiplier: f32,
     // degrees per mouse count
     pub sensitivity: f32,
+    // mouse up looks down and mouse down looks up
+    pub invert_y: bool,
     pub move_ease_rate: f32,
     pub look_ease_rate: f32,
     pub pitch_limit: f32,
@@ -31,6 +33,7 @@ impl Default for MotionConfig {
             scroll_factor: 1.25,
             fast_multiplier: 3.0,
             sensitivity: 0.15,
+            invert_y: false,
             move_ease_rate: 6.0,
             look_ease_rate: 14.0,
             pitch_limit: PITCH_LIMIT_CEILING,
@@ -57,6 +60,7 @@ impl MotionConfig {
             scroll_factor: Self::finite_or(self.scroll_factor, defaults.scroll_factor).max(0.0),
             fast_multiplier: Self::finite_or(self.fast_multiplier, defaults.fast_multiplier).max(0.0),
             sensitivity: if sensitivity > 0.0 { sensitivity } else { defaults.sensitivity },
+            invert_y: self.invert_y,
             move_ease_rate: Self::finite_or(self.move_ease_rate, defaults.move_ease_rate).max(0.0),
             look_ease_rate: Self::finite_or(self.look_ease_rate, defaults.look_ease_rate).max(0.0),
             pitch_limit: if pitch_limit > 0.0 { pitch_limit.min(PITCH_LIMIT_CEILING) } else { defaults.pitch_limit },

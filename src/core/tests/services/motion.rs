@@ -14,6 +14,13 @@ impl Fixture {
         motion
     }
 
+    fn inverted() -> CameraMotion {
+        let mut motion = CameraMotion::new(MotionConfig { invert_y: true, ..MotionConfig::default() });
+        motion.reset(CameraPose::default());
+        motion.toggle_smooth();
+        motion
+    }
+
     fn smooth() -> CameraMotion {
         let mut motion = CameraMotion::new(MotionConfig::default());
         motion.reset(CameraPose::default());
@@ -139,6 +146,42 @@ fn pitch_is_clamped() {
 
     motion.add_look(0.0, -100_000.0);
     assert!((motion.step(0.016, HeldKeys::default()).pitch + 89.9).abs() < EPS);
+}
+
+#[test]
+fn invert_y_reverses_pitch_and_keeps_yaw() {
+    let mut motion = Fixture::inverted();
+    motion.add_look(10.0, 20.0);
+
+    let pose = motion.step(0.016, HeldKeys::default());
+
+    assert!((pose.yaw - 1.5).abs() < EPS, "{pose:?}");
+    assert!((pose.pitch + 3.0).abs() < EPS, "{pose:?}");
+}
+
+#[test]
+fn inverted_pitch_is_clamped() {
+    let mut motion = Fixture::inverted();
+    motion.add_look(0.0, 10_000.0);
+    assert!((motion.step(0.016, HeldKeys::default()).pitch + 89.9).abs() < EPS);
+
+    motion.add_look(0.0, -100_000.0);
+    assert!((motion.step(0.016, HeldKeys::default()).pitch - 89.9).abs() < EPS);
+}
+
+#[test]
+fn changing_invert_y_live_keeps_the_view() {
+    let mut motion = Fixture::direct();
+    motion.add_look(0.0, 100.0);
+    let before = motion.step(0.016, HeldKeys::default());
+
+    motion.set_config(MotionConfig { invert_y: true, ..MotionConfig::default() });
+    let after = motion.step(0.016, HeldKeys::default());
+    motion.add_look(0.0, 20.0);
+    let looked = motion.step(0.016, HeldKeys::default());
+
+    assert_eq!(before, after);
+    assert!((looked.pitch - (before.pitch - 3.0)).abs() < EPS, "{looked:?}");
 }
 
 #[test]
