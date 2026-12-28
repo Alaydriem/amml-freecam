@@ -1,4 +1,4 @@
-use amm_core::structs::event::ModEvent;
+use amm_core::structs::event::{KeybindPhase, ModEvent};
 use amml_api::Logger;
 use freecam_core::config::{FreecamConfig, KeyConfig};
 use freecam_core::services::FreecamController;
@@ -56,14 +56,16 @@ impl HandleState {
 
     // the manager's events since the last frame, in order. While freecam holds its Input lease it matches its own
     // binds, so a manager keybind then is dropped (no action runs twice); so is the keybind of an action in `lingering`
-    // (bit = action index: a bind freecam let go of while its key stays held). Returns the new keys after a settings
-    // change
-    pub fn apply_events(&mut self, lingering: u16) -> Option<KeyConfig> {
+    // (bit = action index: a bind freecam let go of while its key stays held). A press of the control is no keybind,
+    // so it also acts while freecam holds the input; it does nothing when `status` leaves the control unavailable.
+    // Returns the new keys after a settings change
+    pub fn apply_events(&mut self, lingering: u16, status: &FrameStatus) -> Option<KeyConfig> {
         let holding = self.link.holding();
         let Self { controller, link, relay, log, .. } = self;
         let mut config_changed = false;
         let mut locale_changed = false;
         let mut disabled = false;
+        let mut pressed = None;
         for event in link.drain() {
             if relay.on_event(event, controller, log) {
                 continue;
@@ -71,6 +73,8 @@ impl HandleState {
             match event {
                 ModEvent::SettingsChanged { .. } => config_changed = true,
                 ModEvent::LocaleChanged => locale_changed = true,
+                // a toggle has no step
+                ModEvent::Control { control, step: 0 } => pressed = Some(*control),
                 ModEvent::Keybind { .. } if holding => {}
                 ModEvent::Keybind { action, .. } if *action < 16 && lingering & (1 << *action) != 0 => {}
                 ModEvent::Disabled => {
@@ -82,6 +86,11 @@ impl HandleState {
         }
         if disabled {
             self.link.forget_leases();
+        }
+        if let Some(action) = pressed.and_then(|control| self.link.control_action(control))
+            && self.controller.toggle_available(status)
+        {
+            self.controller.on_bind(action, KeybindPhase::Pressed);
         }
         if locale_changed {
             self.link.apply_locale();
@@ -140,6 +149,12 @@ impl HandleState {
 
     pub fn ray_result(&mut self, hit: Option<Vec3>) {
         self.controller.on_ray_result(hit);
+    }
+
+    // tells the manager what the control shows, after the frame
+    pub fn sync_control(&mut self, status: &FrameStatus) {
+        let available = self.controller.toggle_available(status);
+        self.link.sync_control(available);
     }
 
     // copies the frame's marker batch into the reused buffer

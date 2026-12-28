@@ -1,5 +1,6 @@
 use alaydriem_freecam::FreecamMod;
-use amm_client::test_support::FakeTable;
+use alaydriem_freecam::services::FreecamDescriptor;
+use amm_client::test_support::{FakeControlsTable, FakeTable};
 use amm_core::structs::event::{KeybindPhase, ModEvent};
 use amml_api::amml_abi::{
     AmmlMouseAction, AmmlMouseButton, AmmlPhase, CameraInstructionReceived, CameraSetup, ClientTick, KeyInput,
@@ -24,15 +25,20 @@ impl FreecamRig {
     pub const KEY_CTRL: u16 = 0xA2;
 
     pub fn new() -> Self {
-        Self::build(true)
+        Self::build(true, false)
+    }
+
+    // as `new`, with a manager that has the controls table
+    pub fn with_controls() -> Self {
+        Self::build(true, true)
     }
 
     // as `new`, but the loader has not seen the client packet handler yet
     pub fn without_handler() -> Self {
-        Self::build(false)
+        Self::build(false, false)
     }
 
-    fn build(handler_seen: bool) -> Self {
+    fn build(handler_seen: bool, controls: bool) -> Self {
         let game = FakeTable::game();
         game.offer::<ClientTick>();
         game.offer::<CameraSetup>();
@@ -58,6 +64,9 @@ impl FreecamRig {
         }
         FakeTable::provide(&game.ctx()).unwrap();
         FakeTable::set_config("");
+        if controls {
+            FakeControlsTable::provide(&FakeTable::ctx_of(&game, FreecamDescriptor::DESCRIPTOR)).unwrap();
+        }
         game.load::<FreecamMod>().unwrap();
         game.enable::<FreecamMod>().unwrap();
         game.open_gate();

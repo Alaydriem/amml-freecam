@@ -34,6 +34,8 @@ pub struct FreecamController {
     lease_lost: bool,
     // the mod manager disabled freecam and took back every lease
     disabled: bool,
+    // the last start was refused because another mod holds the camera, and the camera has not come free since
+    camera_refused: bool,
     play_requested: bool,
     last_time: Option<f64>,
     health: i32,
@@ -121,6 +123,7 @@ impl FreecamController {
             handover_requested: false,
             lease_lost: false,
             disabled: false,
+            camera_refused: false,
             play_requested: false,
             last_time: None,
             health: 0,
@@ -147,9 +150,11 @@ impl FreecamController {
             {
                 self.lose_lease();
             }
+            ModEvent::CapabilityAvailable(Capability::Camera) => self.camera_refused = false,
             ModEvent::InputLeaseSuspended | ModEvent::InputLeaseLost => self.lose_lease(),
             ModEvent::Disabled => {
                 self.disabled = true;
+                self.camera_refused = false;
                 self.input.clear_held();
             }
             _ => {}
@@ -226,6 +231,7 @@ impl FreecamController {
 
     // the mod manager's answer to the flight leases; granted leases start freecam in the next frame
     pub fn finish_start(&mut self, leases: StartLeases) {
+        self.camera_refused = leases == StartLeases::Denied(Capability::Camera);
         match leases {
             StartLeases::Granted => self.toggle_requested = true,
             StartLeases::Denied(capability) => {
@@ -273,6 +279,16 @@ impl FreecamController {
 
     pub fn state(&self) -> FreecamState {
         self.state
+    }
+
+    // whether a toggle would act in a frame with `status`: off it would start a flight, else it would end one.
+    // A keybind toggle is not held to this: it may try a start at any time
+    pub fn toggle_available(&self, status: &FrameStatus) -> bool {
+        match self.state {
+            FreecamState::Off => !self.camera_refused && Self::refusal(status).is_none(),
+            FreecamState::Exiting { .. } => false,
+            FreecamState::On | FreecamState::Playing | FreecamState::Orbiting => !status.menu_open,
+        }
     }
 
     pub fn path(&self) -> &PathSession {

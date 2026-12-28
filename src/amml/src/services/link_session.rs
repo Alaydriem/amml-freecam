@@ -10,10 +10,13 @@ use amm_core::structs::lease::AcquireOutcome;
 use amml_api::ShotId;
 use amml_i18n::localize::Localizer;
 use freecam_core::config::FreecamConfig;
-use freecam_core::structs::StartLeases;
+use freecam_core::structs::{FreecamAction, StartLeases};
 use freecam_ui::runtime::FreecamLocale;
 
-// freecam's link to the mod manager, on the game thread only: the frame's events, the flight leases and the cursor.
+use crate::services::DeckControl;
+
+// freecam's link to the mod manager, on the game thread only: the frame's events, the flight leases, the cursor
+// and the control.
 //
 // Bound: `events` holds at most DRAIN_LIMIT events, reserved in `new()`; the events past it wait in the link's queue
 // for the next frame
@@ -22,6 +25,7 @@ pub struct LinkSession {
     events: Vec<ModEvent>,
     holding: bool,
     cursor_on: bool,
+    control: DeckControl,
 }
 
 impl LinkSession {
@@ -31,7 +35,13 @@ impl LinkSession {
         [Capability::Camera, Capability::Input, Capability::Hud, Capability::Overlay, Capability::WorldDraw];
 
     pub fn new(link: ManagerLink) -> Self {
-        Self { link, events: Vec::with_capacity(Self::DRAIN_LIMIT), holding: false, cursor_on: false }
+        Self {
+            link,
+            events: Vec::with_capacity(Self::DRAIN_LIMIT),
+            holding: false,
+            cursor_on: false,
+            control: DeckControl::new(),
+        }
     }
 
     pub fn connected(&self) -> bool {
@@ -123,6 +133,16 @@ impl LinkSession {
                 FreecamConfig::default()
             }
         }
+    }
+
+    // the control shows on while freecam holds its flight leases
+    pub fn sync_control(&mut self, available: bool) {
+        self.control.sync(&self.link, self.holding, available);
+    }
+
+    // the action a press of the manager's control `control` asks for
+    pub fn control_action(&self, control: u16) -> Option<FreecamAction> {
+        self.control.action(control)
     }
 
     // true while the manager panel is open; freecam then matches no bind
