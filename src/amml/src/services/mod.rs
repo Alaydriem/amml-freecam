@@ -2,6 +2,7 @@
 pub mod bind_matcher;
 pub mod camera_driver;
 pub mod camera_watch;
+pub mod deck_control;
 pub mod descriptor;
 pub mod flight_probe;
 pub mod frame_driver;
@@ -25,6 +26,7 @@ pub mod ui_handoff;
 pub use bind_matcher::BindMatcher;
 pub use camera_driver::CameraDriver;
 pub use camera_watch::CameraWatch;
+pub use deck_control::DeckControl;
 pub use descriptor::FreecamDescriptor;
 pub use flight_probe::FlightProbe;
 pub use frame_driver::FrameDriver;

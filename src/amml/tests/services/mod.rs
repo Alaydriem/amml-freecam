@@ -1,5 +1,6 @@
 mod bind_matcher;
 mod camera_watch;
+mod deck_control;
 mod descriptor;
 mod freecam_frame_handler;
 mod input_bridge;

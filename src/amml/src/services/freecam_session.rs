@@ -62,7 +62,7 @@ impl FreecamSession {
                 keys = Some(config.keys.sanitized());
             }
             state.controller_mut().set_pointer_over_ui(over_ui);
-            if let Some(changed) = state.apply_events(lingering) {
+            if let Some(changed) = state.apply_events(lingering, &status) {
                 keys = Some(changed);
             }
             state.apply_inputs(inputs);
@@ -77,6 +77,7 @@ impl FreecamSession {
                 handoff.publish(state.controller_mut());
             }
             state.apply_output(&output);
+            state.sync_control(&status);
             markers.clear();
             markers.extend_from_slice(state.publish_markers());
             let point_count = state.controller_mut().path().keys().len();
