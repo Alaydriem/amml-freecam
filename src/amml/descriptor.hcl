@@ -1,7 +1,7 @@
 namespace         = "alaydriem"
 name              = "freecam"
 display_name      = "Freecam"
-version           = "26.71.2"
+version           = "26.71.3"
 author            = "Alaydriem"
 config_path       = "config.hcl"
 input_passthrough = [27, 112]

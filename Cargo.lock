@@ -710,7 +710,7 @@ dependencies = [
 
 [[package]]
 name = "freecam-amml"
-version = "26.71.2"
+version = "26.71.3"
 dependencies = [
  "amm-client",
  "amm-core",
@@ -729,7 +729,7 @@ dependencies = [
 
 [[package]]
 name = "freecam-core"
-version = "26.71.2"
+version = "26.71.3"
 dependencies = [
  "amm-core",
  "curia",
@@ -740,7 +740,7 @@ dependencies = [
 
 [[package]]
 name = "freecam-ui"
-version = "26.71.2"
+version = "26.71.3"
 dependencies = [
  "amml-i18n",
  "amml-i18n-tool",
