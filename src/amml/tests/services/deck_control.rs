@@ -17,12 +17,30 @@ fn linked() -> FreecamRig {
 }
 
 fn press(rig: &FreecamRig) {
-    FakeControlsTable::press(FakeControlsTable::id_of("toggle").unwrap(), 0);
+    press_of(rig, FreecamAction::Toggle);
+}
+
+fn press_of(rig: &FreecamRig, action: FreecamAction) {
+    FakeControlsTable::press(FakeControlsTable::id_of(action.name()).unwrap(), 0);
     rig.frame();
 }
 
 fn state() -> ControlUpdate {
-    FakeControlsTable::states().pop().unwrap()
+    state_of(FreecamAction::Toggle)
+}
+
+// what the control of `action` shows now
+fn state_of(action: FreecamAction) -> ControlUpdate {
+    let id = FakeControlsTable::id_of(action.name()).unwrap_or_else(|| panic!("no control {}", action.name()));
+    FakeControlsTable::states().into_iter().rfind(|update| update.id == id.0).unwrap()
+}
+
+// freecam flying, turned on by its control
+fn flying() -> FreecamRig {
+    let rig = linked();
+    press(&rig);
+    rig.frames(2);
+    rig
 }
 
 fn acquires() -> usize {
@@ -50,12 +68,12 @@ fn leave_world(rig: &mut FreecamRig) {
 fn a_press_turns_it_on_and_the_state_follows() {
     let rig = linked();
     let published = FakeControlsTable::published();
-    assert_eq!(published.len(), 1);
-    // the id of the keybind, so the control takes the place of its automatic button
-    assert_eq!(published[0].id, FreecamAction::Toggle.name());
+    // the ids of the keybinds, so the control of the toggle takes the place of its automatic button
+    let ids: Vec<_> = published.iter().map(|control| control.id.as_str()).collect();
+    assert_eq!(ids, ["toggle", "orbit", "toggle_bar", "toggle_smooth", "add_point", "delete_point"]);
     // a control the manager refuses, for its label or its symbol, is listed as published but has no number
     assert!(published.iter().all(|control| FakeControlsTable::id_of(&control.id).is_some()), "{:?}", rig.game.logs());
-    assert!(!published[0].icon.is_empty());
+    assert!(published.iter().all(|control| !control.icon.is_empty()));
     assert!(!state().on && state().available);
 
     press(&rig);
@@ -181,4 +199,126 @@ fn leaving_the_world_while_flying_shows_off_and_unavailable() {
     leave_world(&mut rig);
 
     assert!(!state().on && !state().available);
+}
+
+#[test]
+fn the_flight_controls_are_unavailable_until_freecam_flies() {
+    let rig = linked();
+    let flight = [
+        FreecamAction::Orbit,
+        FreecamAction::ToggleBar,
+        FreecamAction::ToggleSmooth,
+        FreecamAction::AddPoint,
+        FreecamAction::DeletePoint,
+    ];
+
+    for action in flight {
+        assert!(!state_of(action).available, "{}", action.name());
+        press_of(&rig, action);
+    }
+    press(&rig);
+    rig.frames(2);
+
+    // none of the early presses waited for the flight
+    assert!(!state_of(FreecamAction::ToggleBar).on);
+    assert!(!rig.logged("info path point added"), "{:?}", rig.game.logs());
+    for action in [FreecamAction::ToggleBar, FreecamAction::ToggleSmooth, FreecamAction::AddPoint] {
+        assert!(state_of(action).available, "{}", action.name());
+    }
+}
+
+#[test]
+fn the_bar_control_opens_and_closes_bar_mode() {
+    let rig = flying();
+    assert!(!state_of(FreecamAction::ToggleBar).on);
+
+    press_of(&rig, FreecamAction::ToggleBar);
+    assert!(state_of(FreecamAction::ToggleBar).on);
+    press_of(&rig, FreecamAction::ToggleBar);
+
+    assert!(!state_of(FreecamAction::ToggleBar).on);
+}
+
+#[test]
+fn the_smooth_control_follows_the_smooth_camera() {
+    let rig = flying();
+    let before = state_of(FreecamAction::ToggleSmooth).on;
+
+    press_of(&rig, FreecamAction::ToggleSmooth);
+    assert_eq!(state_of(FreecamAction::ToggleSmooth).on, !before);
+    press_of(&rig, FreecamAction::ToggleSmooth);
+
+    assert_eq!(state_of(FreecamAction::ToggleSmooth).on, before);
+}
+
+#[test]
+fn the_add_control_adds_a_path_point() {
+    let rig = flying();
+
+    press_of(&rig, FreecamAction::AddPoint);
+    rig.frames(3);
+    assert!(rig.logged("info path point added count=1"), "{:?}", rig.game.logs());
+    assert!(!state_of(FreecamAction::DeletePoint).available, "no point is selected");
+}
+
+#[test]
+fn the_orbit_control_starts_and_stops_an_orbit() {
+    let rig = flying();
+    assert!(!state_of(FreecamAction::Orbit).available, "the camera is at the player");
+    rig.game.real_key(FreecamRig::KEY_W, true);
+    // core moves by the clock, so the flight away from the player takes real time
+    for _ in 0..300 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        rig.frame();
+        if state_of(FreecamAction::Orbit).available {
+            break;
+        }
+    }
+    rig.game.real_key(FreecamRig::KEY_W, false);
+    rig.frame();
+    assert!(state_of(FreecamAction::Orbit).available && !state_of(FreecamAction::Orbit).on);
+
+    press_of(&rig, FreecamAction::Orbit);
+    assert!(state_of(FreecamAction::Orbit).on);
+    press_of(&rig, FreecamAction::Orbit);
+    // the orbit slows to rest over a second
+    for _ in 0..300 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        rig.frame();
+        if !state_of(FreecamAction::Orbit).on {
+            break;
+        }
+    }
+
+    assert!(!state_of(FreecamAction::Orbit).on);
+    assert!(state().on, "freecam still flies after the orbit");
+}
+
+#[test]
+fn two_controls_pressed_in_one_frame_both_act() {
+    let rig = flying();
+    let smooth = state_of(FreecamAction::ToggleSmooth).on;
+
+    FakeControlsTable::press(FakeControlsTable::id_of("toggle_smooth").unwrap(), 0);
+    press_of(&rig, FreecamAction::ToggleBar);
+
+    assert_eq!(state_of(FreecamAction::ToggleSmooth).on, !smooth);
+    assert!(state_of(FreecamAction::ToggleBar).on);
+}
+
+#[test]
+fn a_game_menu_makes_the_flight_controls_unavailable() {
+    let mut rig = flying();
+
+    rig.set_client(|client| client.showing_menu = true);
+    rig.frame();
+    for action in [FreecamAction::ToggleBar, FreecamAction::ToggleSmooth, FreecamAction::AddPoint] {
+        assert!(!state_of(action).available, "{}", action.name());
+    }
+    press_of(&rig, FreecamAction::ToggleBar);
+    rig.set_client(|client| client.showing_menu = false);
+    rig.frames(2);
+
+    let bar = state_of(FreecamAction::ToggleBar);
+    assert!(bar.available && !bar.on, "a press under a menu opened bar mode");
 }
