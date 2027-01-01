@@ -6,8 +6,8 @@ use amm_core::structs::registry::ModIndex;
 use freecam_core::config::{FreecamConfig, KeyConfig, LookAtConfig, MarkerConfig, MotionConfig};
 use freecam_core::services::FreecamController;
 use freecam_core::structs::{
-    CameraCommand, CameraPose, FrameOutput, FrameStatus, FreecamAction, FreecamState, MarkerKind, MarkerShape, PathKey,
-    PointerButton, RayRequest, ServerInstruction, StartLeases, UiAction, Vec3,
+    ActionState, CameraCommand, CameraPose, FrameOutput, FrameStatus, FreecamAction, FreecamState, MarkerKind,
+    MarkerShape, PathKey, PointerButton, RayRequest, ServerInstruction, StartLeases, UiAction, Vec3,
 };
 
 use crate::support::frames::Frames;
@@ -101,6 +101,11 @@ impl Rig {
         if self.controller.take_start_request() {
             self.controller.finish_start(StartLeases::Granted);
         }
+    }
+
+    // what a control of `action` shows now
+    fn shown(&self, action: FreecamAction) -> ActionState {
+        self.controller.action_state(action, &Frames::status(self.time))
     }
 
     // presses and releases the keybind
@@ -2737,4 +2742,42 @@ fn wheel_changes_orbit_speed_smoothly() {
     assert!(Rig::gap(poses[39], first) < steady * 1.1);
     let settled = Rig::gap(later[58], later[59]);
     assert!(settled > steady * 1.2, "settled {settled}, steady {steady}");
+}
+
+#[test]
+fn the_delete_control_needs_a_selected_point() {
+    let mut rig = Rig::new();
+    rig.three_points();
+    rig.cursor();
+    assert!(!rig.shown(FreecamAction::DeletePoint).available);
+
+    rig.click(UiAction::SelectPoint(1));
+    assert!(rig.shown(FreecamAction::DeletePoint).available);
+    rig.press_delete();
+    rig.frame();
+
+    assert!(!rig.shown(FreecamAction::DeletePoint).available);
+}
+
+#[test]
+fn a_playing_path_leaves_the_bar_control_and_takes_the_point_and_orbit_controls() {
+    let mut rig = Rig::new();
+    rig.build_path(20);
+    assert!(rig.shown(FreecamAction::Orbit).available);
+
+    rig.play();
+
+    assert_eq!(rig.controller.state(), FreecamState::Playing);
+    assert!(rig.shown(FreecamAction::ToggleBar).available, "the bar key stops the playback");
+    for action in [FreecamAction::Orbit, FreecamAction::AddPoint, FreecamAction::DeletePoint] {
+        assert!(!rig.shown(action).available, "{}", action.name());
+    }
+}
+
+#[test]
+fn a_flight_key_has_no_available_control() {
+    let mut rig = Rig::new();
+    rig.start();
+
+    assert_eq!(rig.shown(FreecamAction::FlyForward), ActionState { on: false, available: false });
 }

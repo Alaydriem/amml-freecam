@@ -59,18 +59,21 @@ impl OrbitMotion {
         self.pitch_limit = pitch_limit;
     }
 
-    // false when the camera is closer than MIN_RADIUS to the centre on the horizontal, or a value is not finite;
-    // nothing changes then. `speed` is the speed the orbit runs at once the ease-in is over
-    pub fn start(&mut self, camera: CameraPose, centre: Vec3, speed: f32) -> bool {
-        let offset = camera.position - centre;
-        let radius = (offset.x * offset.x + offset.z * offset.z).sqrt();
+    // false when the camera is closer than MIN_RADIUS to the centre on the horizontal, or a value is not finite
+    pub fn can_start(camera: CameraPose, centre: Vec3) -> bool {
+        let radius = Self::radius(camera, centre);
         let finite = camera.position.is_finite() && centre.is_finite();
-        if !finite || !camera.yaw.is_finite() || !camera.pitch.is_finite() || !radius.is_finite() {
+        finite && camera.yaw.is_finite() && camera.pitch.is_finite() && radius.is_finite() && radius >= Self::MIN_RADIUS
+    }
+
+    // nothing changes when it gives false, which is when `can_start` does. `speed` is the speed the orbit
+    // runs at once the ease-in is over
+    pub fn start(&mut self, camera: CameraPose, centre: Vec3, speed: f32) -> bool {
+        if !Self::can_start(camera, centre) {
             return false;
         }
-        if radius < Self::MIN_RADIUS {
-            return false;
-        }
+        let offset = camera.position - centre;
+        let radius = Self::radius(camera, centre);
         let phase = f64::from(offset.x).atan2(f64::from(offset.z));
         let (sin, cos) = phase.sin_cos();
         let tangent = Vec3::new(cos as f32, 0.0, -sin as f32);
@@ -103,6 +106,12 @@ impl OrbitMotion {
         self.phase =
             (self.phase + self.direction * turn * f64::from(Self::smoothstep(self.drive_ramp))).rem_euclid(TAU);
         self.pose()
+    }
+
+    // the camera-to-centre distance on the horizontal
+    fn radius(camera: CameraPose, centre: Vec3) -> f32 {
+        let offset = camera.position - centre;
+        (offset.x * offset.x + offset.z * offset.z).sqrt()
     }
 
     // starts the ease-out from the speed the orbit has now; a second call does nothing

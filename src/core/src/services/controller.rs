@@ -10,9 +10,9 @@ use crate::services::{
     ScreenshotSequence, SmoothnessTelemetry, Toast,
 };
 use crate::structs::{
-    CameraCommand, CameraPose, FrameOutput, FrameStatus, FreecamAction, FreecamState, KeyEdit, MarkerEntry,
-    PointerButton, ScreenshotStep, ServerInstruction, StartLeases, StartRefusal, TelemetryReport, ToastKind, UiAction,
-    UiLegend, UiSnapshot, UiTimingSummary, Vec3,
+    ActionState, CameraCommand, CameraPose, FrameOutput, FrameStatus, FreecamAction, FreecamState, KeyEdit,
+    MarkerEntry, PointerButton, ScreenshotStep, ServerInstruction, StartLeases, StartRefusal, TelemetryReport,
+    ToastKind, UiAction, UiLegend, UiSnapshot, UiTimingSummary, Vec3,
 };
 
 // relative FOV or aspect change that resizes the marker boxes
@@ -279,6 +279,32 @@ impl FreecamController {
 
     pub fn state(&self) -> FreecamState {
         self.state
+    }
+
+    // what a control of `action` shows in a frame with `status`. A flight key needs a hold, so it is never available
+    pub fn action_state(&self, action: FreecamAction, status: &FrameStatus) -> ActionState {
+        let editing = self.state == FreecamState::On && !status.menu_open;
+        let flying = self.is_active() && self.toggle_available(status);
+        let (on, available) = match action {
+            FreecamAction::Toggle => (self.is_active(), self.toggle_available(status)),
+            FreecamAction::ToggleSmooth => (self.motion.is_smooth(), flying),
+            FreecamAction::AddPoint => (false, editing),
+            FreecamAction::DeletePoint => (false, editing && self.editor.selection().is_some()),
+            FreecamAction::ToggleBar => (self.cursor_mode, flying),
+            FreecamAction::Orbit => {
+                let orbiting = self.state == FreecamState::Orbiting;
+                let far_enough = OrbitMotion::can_start(self.motion.pose(), status.start_pose.position);
+                (orbiting, flying && (orbiting || (editing && far_enough)))
+            }
+            FreecamAction::FlyForward
+            | FreecamAction::FlyBack
+            | FreecamAction::FlyLeft
+            | FreecamAction::FlyRight
+            | FreecamAction::FlyUp
+            | FreecamAction::FlyDown
+            | FreecamAction::FlyFast => (false, false),
+        };
+        ActionState { on, available }
     }
 
     // whether a toggle would act in a frame with `status`: off it would start a flight, else it would end one.
